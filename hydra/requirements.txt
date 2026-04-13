@@ -1,0 +1,10 @@
+torch>=2.9.0
+transformers>=5.3.0
+peft>=0.18.0
+colpali-engine>=0.3.13
+datasets>=4.0.0
+numpy>=2.0.0
+scipy>=1.14.0
+Pillow>=10.0.0
+python-Levenshtein>=0.25.0
+mteb>=2.10.12

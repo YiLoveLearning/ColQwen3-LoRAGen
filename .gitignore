@@ -1,0 +1,9 @@
+data/
+outputs/
+models/
+index/
+wandb/
+.cache/
+__pycache__/
+*.pyc
+.DS_Store

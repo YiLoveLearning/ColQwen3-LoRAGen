@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${REPO_ROOT}"
+
+# Default settings (can be overridden via env vars).
+NUM_GPUS="${NUM_GPUS:-4}"
+MODEL_PATH="${MODEL_PATH:-./models/base_models/qwen3-vl-4b-instruct}"
+BASE_MODEL_PATH="${BASE_MODEL_PATH:-./models/base_models/qwen3-vl-4b-instruct}"
+ADAPTER_PATH="${ADAPTER_PATH:-./outputs/stage1_base_retriever/adapter_latest}"
+ATTN_IMPL="${ATTN_IMPL:-sdpa}"
+ENABLE_BIDIR="${ENABLE_BIDIR:-0}"
+DEVICE="${DEVICE:-cuda}"
+LOCAL_V1_ROOT="${LOCAL_V1_ROOT:-./data/vidore_v1}"
+OUT_JSON="${OUT_JSON:-./outputs/v1_fix_full_4gpu.json}"
+PART_DIR="${PART_DIR:-./outputs/v1_eval_parts}"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+
+mkdir -p "${PART_DIR}"
+
+mapfile -t DATASETS < <(LOCAL_V1_ROOT="${LOCAL_V1_ROOT}" "${PYTHON_BIN}" - <<'PY'
+import os
+from pathlib import Path
+root = Path(os.environ["LOCAL_V1_ROOT"])
+if not root.exists():
+    raise SystemExit(1)
+for p in sorted(root.iterdir()):
+    if p.is_dir() and (p / "test").exists():
+        print(str(p))
+PY
+)
+
+if [ "${#DATASETS[@]}" -eq 0 ]; then
+  echo "[v1-4gpu] no datasets found under ${LOCAL_V1_ROOT}"
+  exit 1
+fi
+
+echo "[v1-4gpu] found ${#DATASETS[@]} datasets"
+echo "[v1-4gpu] splitting to ${NUM_GPUS} shard(s)"
+
+# Prepare shard files.
+for ((i=0; i<NUM_GPUS; i++)); do
+  : > "${PART_DIR}/datasets_gpu${i}.txt"
+done
+
+for ((i=0; i<${#DATASETS[@]}; i++)); do
+  shard=$(( i % NUM_GPUS ))
+  printf '%s\n' "${DATASETS[i]}" >> "${PART_DIR}/datasets_gpu${shard}.txt"
+done
+
+declare -a PIDS=()
+declare -a SHARDS=()
+
+for ((gpu=0; gpu<NUM_GPUS; gpu++)); do
+  shard_file="${PART_DIR}/datasets_gpu${gpu}.txt"
+  if [ ! -s "${shard_file}" ]; then
+    echo "[v1-4gpu] skip gpu${gpu} (no datasets)"
+    continue
+  fi
+
+  part_json="${PART_DIR}/v1_gpu${gpu}.json"
+  log_file="${PART_DIR}/v1_gpu${gpu}.log"
+  echo "[v1-4gpu] launch gpu${gpu} -> ${part_json}"
+
+  CUDA_VISIBLE_DEVICES="${gpu}" PYTHONPATH=. "${PYTHON_BIN}" ./eval_vidore_v1_stage1.py \
+    --device "${DEVICE}" \
+    --attn-impl "${ATTN_IMPL}" \
+    --model-path "${MODEL_PATH}" \
+    --base-model-path "${BASE_MODEL_PATH}" \
+    --adapter-path "${ADAPTER_PATH}" \
+    --enable-bidirectional-attention "${ENABLE_BIDIR}" \
+    --dataset-sources-file "${shard_file}" \
+    --output-json "${part_json}" \
+    > "${log_file}" 2>&1 &
+
+  PIDS+=("$!")
+  SHARDS+=("${gpu}")
+done
+
+if [ "${#PIDS[@]}" -eq 0 ]; then
+  echo "[v1-4gpu] no worker started"
+  exit 1
+fi
+
+FAIL=0
+for idx in "${!PIDS[@]}"; do
+  pid="${PIDS[idx]}"
+  gpu="${SHARDS[idx]}"
+  if wait "${pid}"; then
+    echo "[v1-4gpu] gpu${gpu} done"
+  else
+    echo "[v1-4gpu] gpu${gpu} failed, check ${PART_DIR}/v1_gpu${gpu}.log"
+    FAIL=1
+  fi
+done
+
+if [ "${FAIL}" -ne 0 ]; then
+  echo "[v1-4gpu] at least one shard failed"
+  exit 1
+fi
+
+PART_DIR="${PART_DIR}" OUT_JSON="${OUT_JSON}" "${PYTHON_BIN}" - <<'PY'
+import json
+import os
+from pathlib import Path
+
+part_dir = Path(os.environ["PART_DIR"])
+out_json = Path(os.environ["OUT_JSON"])
+parts = sorted(part_dir.glob("v1_gpu*.json"))
+if not parts:
+    raise SystemExit("[v1-4gpu] no part json found")
+
+all_metrics = {}
+ndcg5 = []
+model_path = None
+adapter_path = None
+
+for p in parts:
+    data = json.loads(p.read_text(encoding="utf-8"))
+    if model_path is None:
+        model_path = data.get("model_path")
+    if adapter_path is None:
+        adapter_path = data.get("adapter_path")
+    metrics = data.get("metrics", {})
+    for k, v in metrics.items():
+        all_metrics[k] = v
+        if isinstance(v, dict) and v.get("ndcg_at_5") is not None:
+            ndcg5.append(float(v["ndcg_at_5"]))
+
+summary = {
+    "model_path": model_path,
+    "adapter_path": adapter_path,
+    "source_mode": "multi_gpu_sharded",
+    "num_datasets": len(all_metrics),
+    "mean_ndcg_at_5": (sum(ndcg5) / len(ndcg5)) if ndcg5 else None,
+    "metrics": all_metrics,
+}
+out_json.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+print(f"[v1-4gpu] merged -> {out_json}")
+print(f"[v1-4gpu] mean_ndcg@5 = {summary['mean_ndcg_at_5']}")
+PY
+
+echo "[v1-4gpu] done"
