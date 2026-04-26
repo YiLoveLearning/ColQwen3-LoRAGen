@@ -21,7 +21,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from types import MethodType
+from types import MethodType, ModuleType
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -38,9 +38,25 @@ from tqdm.auto import tqdm
 from transformers import AutoModelForImageTextToText
 from transformers.optimization import get_cosine_schedule_with_warmup
 
-from processing_colqwen3 import ColQwen3Processor
-
 REPO_ROOT = Path(__file__).resolve().parent
+COLPALI_ROOT = REPO_ROOT / "colpali"
+# Register a lightweight package stub so submodule imports do not execute
+# colpali_engine/__init__.py (which eagerly imports optional model families).
+if "colpali_engine" not in sys.modules:
+    colpali_engine_pkg = ModuleType("colpali_engine")
+    colpali_engine_pkg.__path__ = [str(COLPALI_ROOT / "colpali_engine")]
+    sys.modules["colpali_engine"] = colpali_engine_pkg
+# Load ColQwen3Processor directly from source file to avoid importing full colpali_engine package.
+_processor_file = (
+    REPO_ROOT / "colpali" / "colpali_engine" / "models" / "qwen3" / "colqwen3" / "processing_colqwen3.py"
+)
+_processor_spec = importlib.util.spec_from_file_location("processing_colqwen3_local", _processor_file)
+if _processor_spec is None or _processor_spec.loader is None:
+    raise RuntimeError(f"Unable to load processor module from {_processor_file}")
+_processor_mod = importlib.util.module_from_spec(_processor_spec)
+_processor_spec.loader.exec_module(_processor_mod)
+ColQwen3Processor = _processor_mod.ColQwen3Processor
+
 # Load ColbertLoss directly from source file to avoid importing full colpali_engine package.
 _loss_file = REPO_ROOT / "colpali" / "colpali_engine" / "loss" / "late_interaction_losses.py"
 _loss_spec = importlib.util.spec_from_file_location("late_interaction_losses_local", _loss_file)
@@ -569,6 +585,7 @@ def save_resume_checkpoint(
 ) -> None:
     raw_model = model.module if isinstance(model, DDP) else model
     raw_model = getattr(raw_model, "_orig_mod", raw_model)
+    path.parent.mkdir(parents=True, exist_ok=True)
 
     from peft import get_peft_model_state_dict
 
@@ -781,20 +798,23 @@ def main() -> None:
     model.to(device)
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
-    lora_cfg = LoraConfig(
-        r=args.lora_r,
-        lora_alpha=args.lora_alpha,
-        lora_dropout=args.lora_dropout,
-        init_lora_weights="gaussian",
-        bias="none",
-        task_type=TaskType.FEATURE_EXTRACTION,
-        target_modules=args.lora_target_modules,
-        modules_to_save=[args.retrieval_head_name],
-    )
-    model = get_peft_model(model, lora_cfg)
     if args.init_adapter_path:
+        # Do not call get_peft_model before this: it wraps the base model once; loading a
+        # saved adapter would nest PeftModel twice and state_dict keys no longer match.
         model = PeftModel.from_pretrained(model, args.init_adapter_path, is_trainable=True)
         log(f"[model] loaded init adapter weights from {args.init_adapter_path}")
+    else:
+        lora_cfg = LoraConfig(
+            r=args.lora_r,
+            lora_alpha=args.lora_alpha,
+            lora_dropout=args.lora_dropout,
+            init_lora_weights="gaussian",
+            bias="none",
+            task_type=TaskType.FEATURE_EXTRACTION,
+            target_modules=args.lora_target_modules,
+            modules_to_save=[args.retrieval_head_name],
+        )
+        model = get_peft_model(model, lora_cfg)
     if hasattr(model, "gradient_checkpointing_enable"):
         model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model.print_trainable_parameters()

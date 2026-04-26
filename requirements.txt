@@ -1,0 +1,11 @@
+torch
+transformers
+peft
+datasets
+pillow
+pymupdf
+numpy
+tqdm
+huggingface_hub
+sentence-transformers
+vidore-benchmark

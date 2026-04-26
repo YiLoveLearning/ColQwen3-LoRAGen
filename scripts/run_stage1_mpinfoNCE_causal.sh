@@ -6,7 +6,9 @@ cd "${REPO_ROOT}"
 
 source "$(conda info --base)/etc/profile.d/conda.sh"
 if [ "${CONDA_DEFAULT_ENV:-}" != "EVisRAG" ]; then
+  set +u
   conda activate EVisRAG
+  set -u
 fi
 
 torchrun --nproc_per_node 4 train_colqwen3_lora_ddp.py \
@@ -18,7 +20,7 @@ torchrun --nproc_per_node 4 train_colqwen3_lora_ddp.py \
   --gradient-accumulation-steps 4 \
   --num-train-epochs 1 \
   --learning-rate 5e-5 \
-  --resume 0 \
+  --resume 1 \
   --seed 42 \
   --dtype bfloat16 \
   --attn-impl sdpa \

@@ -22,8 +22,11 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 from transformers import AutoModel, AutoModelForImageTextToText, AutoProcessor
 
-from processing_colqwen3 import ColQwen3Processor
-from train_colqwen3_lora_ddp import install_retrieval_head_and_forward, patch_bidirectional_attention
+from train_colqwen3_lora_ddp import (
+    ColQwen3Processor,
+    install_retrieval_head_and_forward,
+    patch_bidirectional_attention,
+)
 from vidore_benchmark.evaluation.vidore_evaluators.vidore_evaluator_beir import ViDoReEvaluatorBEIR
 from vidore_benchmark.retrievers.base_vision_retriever import BaseVisionRetriever
 from vidore_benchmark.utils.data_utils import ListDataset

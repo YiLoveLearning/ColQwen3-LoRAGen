@@ -24,8 +24,8 @@ try:
 except ImportError as exc:  # pragma: no cover
     raise SystemExit("Missing dependency PyMuPDF. Install with: pip install pymupdf") from exc
 
-from processing_colqwen3 import ColQwen3Processor
 from train_colqwen3_lora_ddp import (
+    ColQwen3Processor,
     install_retrieval_head_and_forward,
     patch_bidirectional_attention,
 )
@@ -145,6 +145,47 @@ class Stage1RetrieverGenerator:
         batch = {k: (v.to(self.device) if isinstance(v, torch.Tensor) else v) for k, v in batch.items()}
         model_out = self.model(**batch)
         return model_out.embeddings[0].to("cpu")
+
+    @torch.inference_mode()
+    def compute_similarity_heatmap(self, query: str, image: Image.Image) -> torch.Tensor:
+        self._set_retrieval_mode()
+        query_embedding = self.encode_query(query).to(self.device)
+        batch = self.retrieval_processor.process_images(images=[image])
+        raw_input_ids = batch["input_ids"][0].clone()
+        image_grid_thw = batch.get("image_grid_thw")
+        if image_grid_thw is None:
+            raise RuntimeError("retrieval processor did not return image_grid_thw")
+
+        batch = {k: (v.to(self.device) if isinstance(v, torch.Tensor) else v) for k, v in batch.items()}
+        model_out = self.model(**batch)
+        image_token_id = self.retrieval_processor.image_token_id
+        image_mask = raw_input_ids == image_token_id
+        image_embeddings = model_out.embeddings[0][image_mask.to(self.device)]
+
+        grid = image_grid_thw[0].detach().cpu()
+        grid_h = int(grid[1].item())
+        grid_w = int(grid[2].item())
+        merge_size = getattr(self.retrieval_processor.image_processor, "merge_size", None) or getattr(
+            self.retrieval_processor.image_processor,
+            "spatial_merge_size",
+            None,
+        )
+        if merge_size is None:
+            raise RuntimeError("image processor is missing merge_size/spatial_merge_size")
+        grid_h = max(1, grid_h // int(merge_size))
+        grid_w = max(1, grid_w // int(merge_size))
+        expected_tokens = grid_h * grid_w
+        if image_embeddings.shape[0] != expected_tokens:
+            raise RuntimeError(
+                f"image token count mismatch: got {image_embeddings.shape[0]}, expected {expected_tokens}"
+            )
+
+        similarities = torch.einsum("qd,pd->qp", query_embedding.float(), image_embeddings.float())
+        heatmap = similarities.max(dim=0).values.reshape(grid_h, grid_w)
+        heatmap = heatmap.detach().float().cpu()
+        heatmap_min = heatmap.min()
+        heatmap_max = heatmap.max()
+        return (heatmap - heatmap_min) / (heatmap_max - heatmap_min + 1e-8)
 
     @torch.inference_mode()
     def generate(self, image: Image.Image, user_prompt: str, max_new_tokens: int = 256) -> str:
