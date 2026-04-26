@@ -26,7 +26,7 @@ from PIL import Image
 from transformers import AutoModelForImageTextToText
 
 from processing_colqwen3 import ColQwen3Processor
-from train_colqwen3_lora_ddp import install_retrieval_head_and_forward, patch_bidirectional_attention
+from cli.train_colqwen3_lora_ddp import install_retrieval_head_and_forward, patch_bidirectional_attention
 
 
 def log(msg: str) -> None:

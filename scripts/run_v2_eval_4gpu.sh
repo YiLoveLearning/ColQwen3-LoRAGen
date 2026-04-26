@@ -62,7 +62,7 @@ for ((gpu=0; gpu<NUM_GPUS; gpu++)); do
   log_file="${PART_DIR}/v2_gpu${gpu}.log"
   echo "[v2-4gpu] launch gpu${gpu} -> ${part_json}"
 
-  CUDA_VISIBLE_DEVICES="${gpu}" PYTHONPATH=. "${PYTHON_BIN}" ./eval_vidore_v2_colqwen3.py \
+  CUDA_VISIBLE_DEVICES="${gpu}" PYTHONPATH=. "${PYTHON_BIN}" -m cli.eval_vidore_v2_colqwen3 \
     --device "${DEVICE}" \
     --num-workers 0 \
     --attn-impl "${ATTN_IMPL}" \

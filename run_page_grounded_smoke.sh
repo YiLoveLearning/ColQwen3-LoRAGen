@@ -13,7 +13,7 @@ export DOC_LAYOUT_YOLO_MODEL=/mnt/ssd2/oyy_workspace/tomoro-colqwen3-embed-4b/mo
 USER=%U
 SYS=%S
 MAXRSS_KB=%M' \
-python page_grounded_qa.py \
+python -m cli.page_grounded_qa \
   --index-dir /mnt/ssd2/oyy_workspace/tomoro-colqwen3-embed-4b/index/per_pdf \
   --question "What should be avoided for conductors under this code?" \
   --output-dir /mnt/ssd2/oyy_workspace/tomoro-colqwen3-embed-4b/outputs/grounded_qa_smoke \

@@ -45,7 +45,7 @@ def load_index_or_dir(index: str = "", index_dir: str = "") -> LoadedIndex:
 
     embeddings: list[torch.Tensor] = []
     meta: list[PageMeta] = []
-    from infer_stage1_retrieve_generate import load_embeddings_from_index
+    from cli.infer_stage1_retrieve_generate import load_embeddings_from_index
 
     for path in paths:
         embs, raw_meta = load_embeddings_from_index(path)

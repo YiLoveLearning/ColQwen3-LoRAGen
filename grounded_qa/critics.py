@@ -97,7 +97,7 @@ class CompletenessCritic:
         if not pages:
             return fallback_completeness_result("No pages supplied to CompletenessCritic.")
 
-        from infer_stage1_retrieve_generate import render_pdf_page
+        from cli.infer_stage1_retrieve_generate import render_pdf_page
 
         anchor = pages[0]
         image = render_pdf_page(Path(anchor.meta.pdf_path), anchor.meta.page_index, self.dpi)

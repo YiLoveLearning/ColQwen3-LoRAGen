@@ -11,7 +11,7 @@ if [ "${CONDA_DEFAULT_ENV:-}" != "EVisRAG" ]; then
   set -u
 fi
 
-torchrun --nproc_per_node 4 train_colqwen3_lora_ddp.py \
+torchrun --nproc_per_node 4 -m cli.train_colqwen3_lora_ddp \
   --model-path ./models/base_models/qwen3-vl-4b-instruct \
   --data-path ./outputs/pipeline/stage1_public_dataset \
   --train-split train \

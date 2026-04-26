@@ -18,7 +18,7 @@ python pipeline/build_private_replay_dataset.py \
   --seed 42 \
   --output-dir ./outputs/pipeline/stage1_private_replay20_dataset
 
-torchrun --nproc_per_node 4 train_colqwen3_lora_ddp.py \
+torchrun --nproc_per_node 4 -m cli.train_colqwen3_lora_ddp \
   --model-path ./models/base_models/qwen3-vl-4b-instruct \
   --init-adapter-path ./outputs/stage1_base_retriever/adapter_latest \
   --data-path ./outputs/pipeline/stage1_private_replay20_dataset \

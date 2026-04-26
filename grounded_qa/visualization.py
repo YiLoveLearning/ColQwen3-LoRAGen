@@ -38,7 +38,7 @@ def render_overlay_image(blocks: list[EvidenceBlock], dpi: int = 144) -> Image.I
         if (block.pdf_path, block.page_index) != (first.pdf_path, first.page_index):
             raise ValueError("render_overlay expects blocks from one page")
 
-    from infer_stage1_retrieve_generate import render_pdf_page
+    from cli.infer_stage1_retrieve_generate import render_pdf_page
 
     image = render_pdf_page(Path(first.pdf_path), first.page_index, dpi).convert("RGBA")
     overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
@@ -57,7 +57,7 @@ def render_overlay_crop_image(blocks: list[EvidenceBlock], dpi: int = 144, paddi
         if (block.pdf_path, block.page_index) != (first.pdf_path, first.page_index):
             raise ValueError("render_overlay_crop_image expects blocks from one page")
 
-    from infer_stage1_retrieve_generate import render_pdf_page
+    from cli.infer_stage1_retrieve_generate import render_pdf_page
 
     image = render_pdf_page(Path(first.pdf_path), first.page_index, dpi).convert("RGBA")
     scaled_boxes = [_scale_bbox(block, image) for block in blocks]
@@ -94,7 +94,7 @@ def render_crops(blocks: list[EvidenceBlock], output_dir: Path, dpi: int = 144) 
     paths: list[str] = []
     output_dir.mkdir(parents=True, exist_ok=True)
     for block in blocks:
-        from infer_stage1_retrieve_generate import render_pdf_page
+        from cli.infer_stage1_retrieve_generate import render_pdf_page
 
         image = render_pdf_page(Path(block.pdf_path), block.page_index, dpi).convert("RGB")
         crop = image.crop(_scale_bbox(block, image))

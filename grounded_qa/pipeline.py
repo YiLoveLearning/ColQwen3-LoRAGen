@@ -199,7 +199,7 @@ class PageGroundedQAPipeline:
 
         blocks = []
         for page in selected_final:
-            from infer_stage1_retrieve_generate import render_pdf_page
+            from cli.infer_stage1_retrieve_generate import render_pdf_page
 
             page_image = render_pdf_page(Path(page.meta.pdf_path), page.meta.page_index, self.dpi)
             page_blocks = extract_layout_blocks(page, image=page_image)

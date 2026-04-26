@@ -94,7 +94,7 @@ flowchart LR
 
 ### 1. 检索模型训练
 
-核心训练入口是 `train_colqwen3_lora_ddp.py`，主要特性包括：
+核心训练入口是 `cli/train_colqwen3_lora_ddp.py`，主要特性包括：
 
 - 基于 `AutoModelForImageTextToText` 动态安装检索头
 - 使用 LoRA 对主干关键投影层做参数高效微调
@@ -106,7 +106,7 @@ flowchart LR
 
 ### 2. 单模型双头推理
 
-`infer_stage1_retrieve_generate.py` 体现了这个项目比较有代表性的工程设计：
+`cli/infer_stage1_retrieve_generate.py` 体现了这个项目比较有代表性的工程设计：
 
 - 阶段 1：LoRA ON，检索头 ON，用于文档检索
 - 阶段 2：LoRA OFF，切回原生 generation head，用于生成回答
@@ -127,8 +127,8 @@ flowchart LR
 
 仓库提供两类评测入口：
 
-- `eval_vidore_v1_colqwen3.py`
-- `eval_vidore_v2_colqwen3.py`
+- `cli/eval_vidore_v1_colqwen3.py`
+- `cli/eval_vidore_v2_colqwen3.py`
 
 支持在本地离线数据上评测，也支持多卡切片执行后自动汇总结果。  
 当前实验结果上，在 ViDoRe V1 / V2 上的平均 `nDCG@5` 分别达到 **0.8833** 和 **0.6086**。  
@@ -136,7 +136,7 @@ flowchart LR
 
 ### 5. PDF 页面级索引与检索
 
-`pdf_page_retrieval.py` 负责：
+`cli/pdf_page_retrieval.py` 负责：
 
 - 将 PDF 渲染为页面图像
 - 对每一页编码并保存为 `.pt` 索引
@@ -174,16 +174,16 @@ flowchart LR
 
 如果你想快速理解这个项目，建议按下面顺序看：
 
-1. `train_colqwen3_lora_ddp.py`  
+1. `cli/train_colqwen3_lora_ddp.py`  
    看训练主逻辑、检索头安装方式、LoRA 注入和 DDP 训练细节。
 
-2. `infer_stage1_retrieve_generate.py`  
+2. `cli/infer_stage1_retrieve_generate.py`  
    看单模型双头如何在检索模式与生成模式之间切换，以及它为什么能比传统双模型方案更省资源。
 
 3. `pipeline/run_three_stage_pipeline.py`  
    看我如何把显存探测、数据准备、Stage1/Stage2 训练串成自动流程。
 
-4. `pdf_page_retrieval.py`  
+4. `cli/pdf_page_retrieval.py`  
    看如何从 PDF 页面图像建立索引，并完成页面级召回。
 
 5. `grounded_qa/`  
@@ -195,13 +195,13 @@ flowchart LR
 
 ### 当前主线
 
-- `train_colqwen3_lora_ddp.py`：核心训练入口
+- `cli/train_colqwen3_lora_ddp.py`：核心训练入口
 - `pipeline/`：三阶段自动化训练与数据准备
 - `scripts/`：常用训练、评测、实验脚本
-- `eval_vidore_v1_colqwen3.py`：ViDoRe V1 评测入口
-- `eval_vidore_v2_colqwen3.py`：ViDoRe V2 评测入口
-- `pdf_page_retrieval.py`：PDF 页面建索引与检索
-- `infer_stage1_retrieve_generate.py`：单模型双头的两阶段检索 / 生成推理
+- `cli/eval_vidore_v1_colqwen3.py`：ViDoRe V1 评测入口
+- `cli/eval_vidore_v2_colqwen3.py`：ViDoRe V2 评测入口
+- `cli/pdf_page_retrieval.py`：PDF 页面建索引与检索
+- `cli/infer_stage1_retrieve_generate.py`：单模型双头的两阶段检索 / 生成推理
 - `grounded_qa/`：证据块抽取、评分、可视化等扩展能力
 
 ---
@@ -230,7 +230,7 @@ bash scripts/run_v2_eval_4gpu.sh
 ### PDF 页面建索引
 
 ```bash
-python pdf_page_retrieval.py build \
+python -m cli.pdf_page_retrieval build \
   --pdf ./docs/example.pdf \
   --index ./index/example.pt
 ```
@@ -238,7 +238,7 @@ python pdf_page_retrieval.py build \
 ### PDF 页面检索
 
 ```bash
-python pdf_page_retrieval.py query \
+python -m cli.pdf_page_retrieval query \
   --index ./index/example.pt \
   --question "这个文档讲了什么？"
 ```
@@ -246,7 +246,7 @@ python pdf_page_retrieval.py query \
 ### 检索后生成
 
 ```bash
-python infer_stage1_retrieve_generate.py \
+python -m cli.infer_stage1_retrieve_generate \
   --index ./index/example.pt \
   --model-path ./models/base_models/qwen3-vl-4b-instruct \
   --adapter-path ./outputs/stage1_base_retriever/adapter_latest
@@ -255,7 +255,7 @@ python infer_stage1_retrieve_generate.py \
 ### 细粒度证据输出
 
 ```bash
-python page_grounded_qa.py \
+python -m cli.page_grounded_qa \
   --index ./index/example.pt \
   --question "请回答这个问题，并给出证据区域"
 ```

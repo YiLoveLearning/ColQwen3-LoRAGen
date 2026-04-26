@@ -327,7 +327,7 @@ def _extract_rapidocr_spans_for_block(block: EvidenceBlock, dpi: int = 216) -> l
     if engine is None:
         return []
 
-    from infer_stage1_retrieve_generate import render_pdf_page
+    from cli.infer_stage1_retrieve_generate import render_pdf_page
 
     image = render_pdf_page(Path(block.pdf_path), block.page_index, dpi).convert("RGB")
     crop_bbox = _block_bbox_in_image(block, image.size)

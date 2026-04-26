@@ -83,7 +83,7 @@ class QwenVlReranker(PageReranker):
             ) from exc
 
     def _page_document(self, page: RetrievedPage) -> dict[str, Any]:
-        from infer_stage1_retrieve_generate import render_pdf_page
+        from cli.infer_stage1_retrieve_generate import render_pdf_page
 
         image = render_pdf_page(
             pdf_path=Path(page.meta.pdf_path),

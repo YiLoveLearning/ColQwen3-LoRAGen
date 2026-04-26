@@ -33,7 +33,7 @@ class AnswerGenerator:
         self.max_new_tokens = max_new_tokens
 
     def answer_page(self, query: str, page: RerankedPage) -> str:
-        from infer_stage1_retrieve_generate import render_pdf_page
+        from cli.infer_stage1_retrieve_generate import render_pdf_page
 
         image = render_pdf_page(Path(page.meta.pdf_path), page.meta.page_index, self.dpi)
         prompt = ANSWER_PROMPT.format(query=query)
@@ -61,7 +61,7 @@ class AnswerGenerator:
         )
         fusion_prompt = FUSION_PROMPT.format(query=query, page_answers=joined)
         anchor = pages[0]
-        from infer_stage1_retrieve_generate import render_pdf_page
+        from cli.infer_stage1_retrieve_generate import render_pdf_page
 
         image = render_pdf_page(Path(anchor.meta.pdf_path), anchor.meta.page_index, self.dpi)
         final = self.engine.generate(image=image, user_prompt=fusion_prompt, max_new_tokens=self.max_new_tokens)
